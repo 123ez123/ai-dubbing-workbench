@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+output/
+work/
+角色声音/
+
+config/*.json
+!config/*.example.json
+VOICE_MEMORY.md
+
+*.log
+*.tmp

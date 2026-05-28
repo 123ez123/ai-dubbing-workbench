@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI 自动配音工作台</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="topbar">
+        <div>
+          <h1>AI 自动配音工作台</h1>
+          <p>拆剧本、配角色、生成带情绪的本地 WAV 配音。</p>
+        </div>
+        <div class="top-actions">
+          <div class="status-pill" id="statusText">待命</div>
+        </div>
+      </section>
+
+      <section class="progress-panel" id="progressPanel">
+        <div class="progress-info">
+          <strong id="progressTitle">等待操作</strong>
+          <span id="progressDetail">拆分和生成的进度会显示在这里。</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar"></div>
+        </div>
+      </section>
+
+      <section class="work-grid">
+        <div class="panel script-panel">
+          <div class="panel-head">
+            <h2>剧本</h2>
+            <input id="episodeInput" value="EP01" aria-label="集数名称" />
+          </div>
+          <textarea id="scriptInput" spellcheck="false">场景一：废墟雨夜
+林澈：你别过来！我真的会动手！
+白鸢：冷静点，我们不是敌人。
+旁白：雨声越来越大，废墟中只剩下两人的喘息。</textarea>
+          <div class="actions">
+            <button id="parseBtn">拆分剧本</button>
+            <button id="generateBtn" class="primary">批量生成配音</button>
+          </div>
+          <div class="cost-guard">
+            当前模型：MiniMax speech-2.8-turbo。批量生成只复用已保存 voice_id，不会自动克隆；语速/音高/音量固定为 1/0/1，情绪主要靠官方语气词和强度表达。
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="panel result-side">
+            <div class="panel-head">
+              <h2>生成结果</h2>
+              <button id="openFolderBtn">打开文件夹</button>
+            </div>
+            <div id="resultsList" class="results-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <details class="panel fold-panel">
+        <summary>运行设置</summary>
+        <div class="settings-grid">
+          <label>
+            MiniMax 官方 API Key
+            <input id="apiKeyInput" type="password" placeholder="已写入默认 key，可留空" />
+          </label>
+          <label>
+            剧本拆分方式
+            <select id="parserSelect">
+              <option value="deepseek">DeepSeek V4 Pro</option>
+              <option value="rules">本地规则</option>
+            </select>
+          </label>
+          <label>
+            DeepSeek API Key
+            <input id="deepSeekKeyInput" type="password" placeholder="已写入默认 key，可留空" />
+          </label>
+          <label>
+            DeepSeek 模型
+            <input id="deepSeekModelInput" value="deepseek-v4-pro" />
+          </label>
+          <label>
+            保存文件夹
+            <input id="outputDirInput" />
+          </label>
+          <label>
+            发音词典
+            <input id="dictInput" placeholder="ASAP/As soon as possible，多个用逗号分隔" />
+          </label>
+          <label>
+            声音样本文件夹
+            <input id="sampleFolderInput" placeholder="例如 D:\角色声音" />
+          </label>
+          <div class="setting-action">
+            <button id="mapSamplesBtn">自动匹配样本</button>
+            <button id="saveConfigBtn">保存设置</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="panel fold-panel">
+        <summary>常规补录</summary>
+        <div class="quick-grid">
+          <label>
+            角色音色
+            <select id="quickCharacterSelect"></select>
+          </label>
+          <label>
+            情绪
+            <select id="quickEmotionSelect">
+              <option value="neutral">neutral</option>
+              <option value="happy">happy</option>
+              <option value="sad">sad</option>
+              <option value="angry">angry</option>
+              <option value="fearful">fearful</option>
+              <option value="disgusted">disgusted</option>
+              <option value="surprised">surprised</option>
+            </select>
+          </label>
+          <label>
+            强度
+            <input id="quickIntensityInput" type="number" min="0" max="1" step="0.05" value="0.75" />
+          </label>
+        </div>
+        <textarea id="quickTextInput" class="quick-text" spellcheck="false" placeholder="输入要补录的一句或一段台词"></textarea>
+        <div class="actions">
+          <button id="quickGenerateBtn" class="primary">生成补录</button>
+        </div>
+      </details>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>角色音色</h2>
+            <p class="hint">拆分后会自动补全角色并匹配样本；没有 voice_id 的角色不能生成。</p>
+          </div>
+          <div class="panel-actions">
+            <button id="addCharacterBtn">添加角色</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>角色</th>
+                <th>voice_id</th>
+                <th>匹配样本</th>
+                <th>状态</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="charactersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details class="panel fold-panel danger-panel">
+        <summary>音色克隆</summary>
+        <div class="danger-content">
+          <p>只有新角色第一次没有 voice_id 时才需要克隆。这个操作会调用 MiniMax 克隆接口，可能产生费用，点击后还会二次确认。</p>
+          <button id="cloneVoicesBtn" class="danger-button">克隆缺失音色</button>
+        </div>
+      </details>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>拆分结果</h2>
+          <span id="csvPath"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>场景</th>
+                <th>序号</th>
+                <th>角色</th>
+                <th>情绪</th>
+                <th>语气词</th>
+                <th>固定参数</th>
+                <th>台词</th>
+              </tr>
+            </thead>
+            <tbody id="rowsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel log-panel">
+        <div class="panel-head">
+          <h2>生成日志</h2>
+          <button id="clearLogBtn">清空</button>
+        </div>
+        <pre id="logOutput"></pre>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
